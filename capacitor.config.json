@@ -1,0 +1,24 @@
+{
+  "appId": "com.ashrafsalah.motaman",
+  "appName": "Mo'taman",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#FFFFFF"
+  },
+  "ios": {
+    "backgroundColor": "#FFFFFF",
+    "contentInset": "always"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_launcher",
+      "iconColor": "#0C82EE",
+      "sound": "beep.wav"
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "Mo'taman (مؤتمن) — Merchants & Customers",
+  "short_name": "Mo'taman مؤتمن",
+  "description": "Smart trade, accounts, inventory, installment & messaging app for merchants and customers. Developed by Ashraf Salah.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0C82EE",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "./Motamn.ico",
+      "sizes": "32x32 48x48",
+      "type": "image/x-icon"
+    },
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
