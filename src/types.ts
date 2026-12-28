@@ -150,6 +150,7 @@ export interface FinancialTransaction {
   status: 'active' | 'completed' | 'overdue' | 'flagged';
   createdAt: string;
   notes?: string;
+  photo?: string;
 }
 
 export interface FeeBracket {
