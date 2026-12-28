@@ -1,9 +1,10 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Users,
   Star,
   Edit3,
   Camera,
+  ImagePlus,
   X,
   Save,
   Trash2,
@@ -16,6 +17,7 @@ import { TRADE_TYPES } from '../data/referenceData';
 import { ContactButtons } from '../components/ContactButtons';
 import { ExcelToolbar } from '../components/ExcelToolbar';
 import { formatCurrency } from '../lib/contact';
+import { compressImageFile } from '../lib/image';
 
 interface MerchantsPageProps {
   mode: 'all' | 'distinguished' | 'preferences';
@@ -45,7 +47,6 @@ export const MerchantsPage: React.FC<MerchantsPageProps> = ({ mode }) => {
   const [isDistinguished, setIsDistinguished] = useState(mode === 'distinguished');
   const [isFavorite, setIsFavorite] = useState(mode === 'preferences');
   const [favoriteRating, setFavoriteRating] = useState(5);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const visibleList = useMemo(() => {
     let list = isOwner
@@ -114,14 +115,17 @@ export const MerchantsPage: React.FC<MerchantsPageProps> = ({ mode }) => {
     setShowForm(true);
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') setPhoto(reader.result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFile(file);
+      setPhoto(compressed);
+      toast(t('تم تحديث الصورة بنجاح — اضغط حفظ التاجر للتأكيد', 'Photo updated — tap Save to confirm'), 'success');
+    } catch {
+      toast(t('تعذر قراءة الصورة', 'Could not read image'), 'error');
+    }
+    e.target.value = '';
   };
 
   const handleSave = (e: React.FormEvent) => {
@@ -454,18 +458,70 @@ export const MerchantsPage: React.FC<MerchantsPageProps> = ({ mode }) => {
             </div>
 
             <form onSubmit={handleSave} className="p-5 overflow-y-auto space-y-3">
-              <div className="flex items-center gap-3">
-                <img
-                  src={photo || './assets/merchant.jpg'}
-                  alt="trade"
-                  className="w-16 h-16 rounded-2xl object-cover border-2 border-motaman-200"
-                />
-                <div>
-                  <input ref={fileRef} type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
-                  <button type="button" onClick={() => fileRef.current?.click()} className="motaman-btn-secondary py-2 px-3 text-xs">
-                    <Camera className="w-3.5 h-3.5" />
-                    {t('صورة التاجر / النشاط', 'Upload Trade Photo')}
-                  </button>
+              {/* Prominent Photo Editor (Gallery + Camera + Remove) */}
+              <div className="rounded-2xl bg-motaman-50/70 border border-motaman-200 p-3 flex flex-col sm:flex-row items-center gap-3">
+                <label
+                  htmlFor="merchant-photo-gallery"
+                  className="relative w-20 h-20 rounded-2xl overflow-hidden border-2 border-motaman-400 shadow-sm shrink-0 cursor-pointer group"
+                  title={t('اضغط لتغيير الصورة', 'Tap to change photo')}
+                >
+                  <img
+                    src={photo || './assets/merchant.jpg'}
+                    alt="trade"
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute inset-x-0 bottom-0 bg-motaman-900/75 text-white text-[9px] font-bold text-center py-0.5">
+                    {t('تعديل', 'Edit')}
+                  </span>
+                </label>
+
+                <div className="flex-1 w-full space-y-2 text-center sm:text-start">
+                  <p className="text-xs font-black text-motaman-900">
+                    {t('صورة التاجر أو النشاط التجاري', 'Merchant / Trade Photo')}
+                  </p>
+                  <div className="flex flex-wrap justify-center sm:justify-start gap-2">
+                    <input
+                      id="merchant-photo-gallery"
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      className="sr-only"
+                    />
+                    <label
+                      htmlFor="merchant-photo-gallery"
+                      className="motaman-btn-primary py-2 px-3.5 text-xs cursor-pointer"
+                    >
+                      <ImagePlus className="w-3.5 h-3.5" />
+                      <span>{t('تعديل / اختيار من المعرض', 'Choose from Gallery')}</span>
+                    </label>
+
+                    <input
+                      id="merchant-photo-camera"
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handlePhotoUpload}
+                      className="sr-only"
+                    />
+                    <label
+                      htmlFor="merchant-photo-camera"
+                      className="motaman-btn-secondary py-2 px-3.5 text-xs cursor-pointer"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>{t('تصوير بالكاميرا', 'Take Photo')}</span>
+                    </label>
+
+                    {photo && photo !== './assets/merchant.jpg' && (
+                      <button
+                        type="button"
+                        onClick={() => setPhoto('')}
+                        className="motaman-btn-danger py-2 px-3 text-xs"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{t('حذف الصورة', 'Remove')}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 

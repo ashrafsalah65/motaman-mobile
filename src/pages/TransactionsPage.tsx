@@ -1,5 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { FileText, PlusCircle, ShieldAlert, CheckCircle2, X, Save, Trash2 } from 'lucide-react';
+import {
+  FileText,
+  PlusCircle,
+  ShieldAlert,
+  CheckCircle2,
+  X,
+  Save,
+  Trash2,
+  Camera,
+  ImagePlus,
+  Image as ImageIcon
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { FinancialTransaction } from '../types';
 import { TRADE_TYPES } from '../data/referenceData';
@@ -7,6 +18,7 @@ import { calculateFeeSplit, detectUnderReportedSale } from '../lib/fees';
 import { ExcelToolbar } from '../components/ExcelToolbar';
 import { ContactButtons } from '../components/ContactButtons';
 import { daysUntil, formatCurrency } from '../lib/contact';
+import { compressImageFile } from '../lib/image';
 
 interface TransactionsPageProps {
   statementMode?: boolean;
@@ -29,6 +41,37 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({ statementMod
   const [paidAmount, setPaidAmount] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<FinancialTransaction['paymentMethod']>('instapay');
   const [dueDate, setDueDate] = useState(new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10));
+  const [photo, setPhoto] = useState('');
+  const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file);
+      setPhoto(compressed);
+      toast(t('تم إرفاق صورة المعاملة / الإيصال', 'Transaction photo attached'), 'success');
+    } catch {
+      toast(t('تعذر قراءة الصورة', 'Could not read image'), 'error');
+    }
+    e.target.value = '';
+  };
+
+  const handleAttachPhotoToExisting = async (txId: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file);
+      updateDb((prev) => ({
+        ...prev,
+        transactions: prev.transactions.map((x) => (x.id === txId ? { ...x, photo: compressed } : x))
+      }));
+      toast(t('تم حفظ صورة المعاملة بنجاح', 'Transaction photo saved'), 'success');
+    } catch {
+      toast(t('تعذر قراءة الصورة', 'Could not read image'), 'error');
+    }
+    e.target.value = '';
+  };
 
   const feePreview = useMemo(
     () => calculateFeeSplit(declaredAmount, dealType, db.feeBrackets),
@@ -80,7 +123,8 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({ statementMod
       expectedFee: anomalyPreview.expectedFee,
       fraudNote: lang === 'ar' ? anomalyPreview.reasonAr : anomalyPreview.reasonEn,
       status: anomalyPreview.isSuspicious ? 'flagged' : remainingAmount === 0 ? 'completed' : 'active',
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      photo: photo || undefined
     };
 
     updateDb((prev) => ({
@@ -114,6 +158,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({ statementMod
 
     setShowForm(false);
     setTitle('');
+    setPhoto('');
     toast(t('تم تسجيل المعاملة وحساب رسوم التطبيق تلقائياً', 'Deal recorded & app fee calculated'), 'success');
   };
 
@@ -275,6 +320,31 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({ statementMod
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {tx.photo && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewPhoto(tx.photo || null)}
+                    className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 px-2.5 py-1.5 text-[11px] font-bold hover:bg-sky-100"
+                    title={t('عرض صورة المعاملة', 'View photo')}
+                  >
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    {t('الصورة', 'Photo')}
+                  </button>
+                )}
+                <input
+                  id={`tx-photo-${tx.id}`}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleAttachPhotoToExisting(tx.id, e)}
+                  className="sr-only"
+                />
+                <label
+                  htmlFor={`tx-photo-${tx.id}`}
+                  className="inline-flex items-center gap-1 rounded-full bg-motaman-50 border border-motaman-200 text-motaman-700 px-2.5 py-1.5 text-[11px] font-bold hover:bg-motaman-100 cursor-pointer"
+                >
+                  <ImagePlus className="w-3.5 h-3.5" />
+                  {tx.photo ? t('تعديل الصورة', 'Change') : t('إرفاق صورة', 'Attach')}
+                </label>
                 <ContactButtons phone={tx.counterpartyPhone} compact />
                 {tx.feeStatus === 'unpaid' && (
                   <button
@@ -378,6 +448,65 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({ statementMod
                 </div>
               </div>
 
+              {/* Photo Upload for Transaction / Receipt / Check / InstaPay */}
+              <div className="rounded-2xl bg-motaman-50/70 border border-motaman-200 p-3 space-y-2">
+                <p className="text-xs font-black text-motaman-900">
+                  {t('صورة المعاملة / العقد / إيصال التحويل أو الشيك (اختياري)', 'Deal / Contract / Receipt / Cheque Photo (Optional)')}
+                </p>
+                <div className="flex flex-col sm:flex-row items-center gap-3">
+                  {photo ? (
+                    <div className="relative w-20 h-20 rounded-2xl overflow-hidden border-2 border-motaman-400 shrink-0">
+                      <img src={photo} alt="receipt" className="w-full h-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setPhoto('')}
+                        className="absolute top-1 end-1 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center"
+                        title={t('حذف الصورة', 'Remove')}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="w-16 h-16 rounded-2xl border-2 border-dashed border-motaman-300 bg-white flex items-center justify-center text-motaman-400 shrink-0">
+                      <ImageIcon className="w-6 h-6" />
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap justify-center sm:justify-start gap-2">
+                    <input
+                      id="tx-form-photo-gallery"
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      className="sr-only"
+                    />
+                    <label
+                      htmlFor="tx-form-photo-gallery"
+                      className="motaman-btn-primary py-2 px-3.5 text-xs cursor-pointer"
+                    >
+                      <ImagePlus className="w-3.5 h-3.5" />
+                      <span>{t('رفع صورة من المعرض', 'Choose from Gallery')}</span>
+                    </label>
+
+                    <input
+                      id="tx-form-photo-camera"
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handlePhotoUpload}
+                      className="sr-only"
+                    />
+                    <label
+                      htmlFor="tx-form-photo-camera"
+                      className="motaman-btn-secondary py-2 px-3.5 text-xs cursor-pointer"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>{t('تصوير بالكاميرا', 'Take Photo')}</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
               {/* Live Fee Calculator Card */}
               <div className="rounded-2xl bg-motaman-50 border border-motaman-200 p-3 text-xs font-bold space-y-1">
                 <div className="flex justify-between text-motaman-900">
@@ -419,6 +548,24 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({ statementMod
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Full-size photo preview modal */}
+      {previewPhoto && (
+        <div
+          onClick={() => setPreviewPhoto(null)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="relative max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={() => setPreviewPhoto(null)}
+              className="absolute -top-3 -end-3 w-9 h-9 rounded-full bg-white text-slate-800 shadow-lg flex items-center justify-center"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <img src={previewPhoto} alt="Transaction attachment" className="w-full max-h-[80vh] object-contain rounded-3xl bg-white p-2 shadow-2xl" />
           </div>
         </div>
       )}
