@@ -107,7 +107,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...(patch.users ? { users: ensureOwner(patch.users) } : {})
         }));
       },
-      (status) => setCloudStatus(status)
+      (status) => {
+        setCloudStatus(status);
+        // Count this device locally once when Firebase isn't configured yet
+        if (status === 'unconfigured') {
+          const LOCAL_COUNT_FLAG = 'motaman_local_device_counted_v1';
+          if (!localStorage.getItem(LOCAL_COUNT_FLAG)) {
+            localStorage.setItem(LOCAL_COUNT_FLAG, new Date().toISOString());
+            setDb((prev) => ({
+              ...prev,
+              officialDownloads: Math.max(1, prev.officialDownloads + 1)
+            }));
+          } else {
+            setDb((prev) =>
+              prev.officialDownloads < 1 ? { ...prev, officialDownloads: 1 } : prev
+            );
+          }
+        }
+      }
     );
     return unsub;
   }, [ensureOwner]);

@@ -217,18 +217,18 @@ export const HomePage: React.FC = () => {
               <button
                 key={btn.id}
                 onClick={() => handlePrimaryClick(btn.id)}
-                className="motaman-card-hover p-4 flex items-center gap-3 text-start group"
+                className="motaman-card-hover p-3.5 sm:p-4 flex flex-col sm:flex-row items-center sm:items-center gap-2 sm:gap-3 text-center sm:text-start group"
               >
                 <div
-                  className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${btn.color} text-white flex items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition-transform`}
+                  className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br ${btn.color} text-white flex items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition-transform`}
                 >
-                  <Icon className="w-6 h-6" />
+                  <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-black text-motaman-900 truncate">
+                <div className="min-w-0 w-full">
+                  <p className="text-xs sm:text-sm font-black text-motaman-900 leading-snug">
                     {t(btn.ar, btn.en)}
                   </p>
-                  <p className="text-[11px] text-slate-500 font-semibold truncate">
+                  <p className="text-[10px] sm:text-[11px] text-slate-500 font-semibold leading-tight mt-0.5">
                     {t(btn.descAr, btn.descEn)}
                   </p>
                 </div>

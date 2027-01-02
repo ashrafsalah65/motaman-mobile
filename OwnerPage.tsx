@@ -47,6 +47,11 @@ export const OwnerPage: React.FC = () => {
   const [previewTxPhoto, setPreviewTxPhoto] = useState<string | null>(null);
   const [userRoleFilter, setUserRoleFilter] = useState<'ALL' | 'merchant' | 'customer'>('ALL');
   const [showProfileEdit, setShowProfileEdit] = useState(false);
+  const [editingFees, setEditingFees] = useState(false);
+  const [draftFees, setDraftFees] = useState(db.feeBrackets);
+  const [editingBankAccounts, setEditingBankAccounts] = useState(false);
+  const [draftBank1, setDraftBank1] = useState(db.ownerBankAccounts[0] || '01273511115');
+  const [draftBank2, setDraftBank2] = useState(db.ownerBankAccounts[1] || '01117372333');
 
   const ownerAccount = db.users.find((u) => u.role === 'owner');
   const [editOwnerName, setEditOwnerName] = useState(ownerAccount?.name || 'Ashraf Salah');
@@ -189,7 +194,7 @@ export const OwnerPage: React.FC = () => {
             </div>
             <div>
               <label className="motaman-label">{t('اسم المالك', 'Owner Name')}</label>
-              <input className="motaman-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ashraf Salah" required />
+              <input className="motaman-input" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('أدخل اسم مالك التطبيق', 'Enter owner name')} required />
             </div>
             <div>
               <label className="motaman-label">{t('كلمة المرور', 'Password')}</label>
@@ -197,24 +202,12 @@ export const OwnerPage: React.FC = () => {
             </div>
             <div>
               <label className="motaman-label">{t('سؤال / عبارة الأمان', 'Security Statement')}</label>
-              <input className="motaman-input" value={secQ} onChange={(e) => setSecQ(e.target.value)} placeholder="motaman" required />
+              <input className="motaman-input" value={secQ} onChange={(e) => setSecQ(e.target.value)} placeholder={t('أدخل البيان التأميني', 'Enter security statement')} required />
             </div>
             {err && <p className="text-xs font-bold text-rose-600 bg-rose-50 rounded-xl p-2">{err}</p>}
             <button type="submit" className="motaman-btn-primary w-full py-3">
               <ShieldCheck className="w-4 h-4" />
               {t('فتح لوحة المالك', 'Unlock Owner Panel')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setName('Ashraf Salah');
-                setPassword('admin');
-                setSecQ('motaman');
-                setPhotoChecked(true);
-              }}
-              className="w-full text-[11px] font-bold text-motaman-600 underline"
-            >
-              {t('تعبئة بيانات المالك التجريبية (Ashraf Salah / admin / motaman)', 'Fill demo owner credentials')}
             </button>
           </form>
         </div>
@@ -406,28 +399,84 @@ export const OwnerPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Owner Payment Accounts */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {db.ownerBankAccounts.map((acc) => (
-          <div key={acc} className="motaman-card p-4 bg-gradient-to-l from-motaman-50 to-white border-motaman-200 flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-bold text-motaman-600">{t('حساب المالك / إنستاباي', 'Owner Account / InstaPay')}</p>
-              <p className="text-lg font-black text-motaman-950 tracking-wider">{acc}</p>
-            </div>
+      {/* Owner Payment Accounts (with Edit/Save/Change) */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-black text-motaman-900">
+            {t('حسابات استلام عمولة التطبيق (إنستاباي / محفظة المالك)', 'Owner InstaPay / Wallet Accounts')}
+          </p>
+          {!editingBankAccounts ? (
             <button
+              type="button"
               onClick={() => {
-                navigator.clipboard.writeText(acc).catch(() => {});
-                toast(t(`تم نسخ الرقم ${acc}`, `Copied ${acc}`), 'success');
+                setDraftBank1(db.ownerBankAccounts[0] || '');
+                setDraftBank2(db.ownerBankAccounts[1] || '');
+                setEditingBankAccounts(true);
               }}
-              className="w-9 h-9 rounded-full bg-motaman-100 text-motaman-700 flex items-center justify-center hover:bg-motaman-200"
+              className="text-[11px] font-bold text-motaman-700 bg-motaman-50 border border-motaman-200 rounded-full px-3 py-1 hover:bg-motaman-100"
             >
-              <Copy className="w-4 h-4" />
+              <Edit3 className="w-3 h-3 inline me-1" />
+              {t('تعديل الأرقام', 'Edit Accounts')}
             </button>
+          ) : (
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => setEditingBankAccounts(false)}
+                className="text-[11px] font-bold text-slate-600 bg-slate-100 rounded-full px-3 py-1"
+              >
+                {t('إلغاء', 'Cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const list = [draftBank1.trim(), draftBank2.trim()].filter(Boolean);
+                  updateDb((prev) => ({ ...prev, ownerBankAccounts: list }));
+                  setEditingBankAccounts(false);
+                  toast(t('تم حفظ أرقام حساب المالك بنجاح', 'Owner account numbers saved'), 'success');
+                }}
+                className="text-[11px] font-bold text-white bg-motaman-600 rounded-full px-3 py-1"
+              >
+                {t('حفظ', 'Save')}
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {editingBankAccounts ? (
+            <>
+              <div className="motaman-card p-3">
+                <label className="motaman-label">{t('رقم الحساب الأول', 'Primary Account')}</label>
+                <input className="motaman-input font-black" value={draftBank1} onChange={(e) => setDraftBank1(e.target.value)} />
+              </div>
+              <div className="motaman-card p-3">
+                <label className="motaman-label">{t('رقم الحساب الثاني', 'Secondary Account')}</label>
+                <input className="motaman-input font-black" value={draftBank2} onChange={(e) => setDraftBank2(e.target.value)} />
+              </div>
+            </>
+          ) : (
+            db.ownerBankAccounts.map((acc) => (
+              <div key={acc} className="motaman-card p-4 bg-gradient-to-l from-motaman-50 to-white border-motaman-200 flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-bold text-motaman-600">{t('حساب المالك / إنستاباي', 'Owner Account / InstaPay')}</p>
+                  <p className="text-lg font-black text-motaman-950 tracking-wider">{acc}</p>
+                </div>
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(acc).catch(() => {});
+                    toast(t(`تم نسخ الرقم ${acc}`, `Copied ${acc}`), 'success');
+                  }}
+                  className="w-9 h-9 rounded-full bg-motaman-100 text-motaman-700 flex items-center justify-center hover:bg-motaman-200"
+                >
+                  <Copy className="w-4 h-4" />
+                </button>
+              </div>
+            ))
+          )}
+          <div className="motaman-card p-4 hero-gradient text-white">
+            <p className="text-[11px] font-bold text-sky-100">{t('إجمالي عمولات مؤتمن المحصّلة', 'Collected App Fees')}</p>
+            <p className="text-2xl font-black mt-0.5">{formatCurrency(totalCollectedFees, lang)}</p>
           </div>
-        ))}
-        <div className="motaman-card p-4 hero-gradient text-white">
-          <p className="text-[11px] font-bold text-sky-100">{t('إجمالي عمولات مؤتمن المحصّلة', 'Collected App Fees')}</p>
-          <p className="text-2xl font-black mt-0.5">{formatCurrency(totalCollectedFees, lang)}</p>
         </div>
       </div>
 
@@ -660,13 +709,44 @@ export const OwnerPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Editable App Fee Brackets Table */}
+      {/* Editable App Fee Brackets Table — Owner Edit & Save buttons */}
       <section className="motaman-card p-4 space-y-3 overflow-x-auto">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-black text-motaman-900 flex items-center gap-2">
             <Edit3 className="w-4.5 h-4.5 text-motaman-600" />
-            {t('جدول شرائح رسوم تطبيق مؤتمن (قابل للتعديل)', 'Mo’taman App Fee Brackets (Editable)')}
+            {t('جدول شرائح رسوم تطبيق مؤتمن (تعديل وحفظ للمالك فقط)', 'Mo’taman App Fee Brackets (Owner Edit/Save)')}
           </h2>
+          {!editingFees ? (
+            <button
+              type="button"
+              onClick={() => {
+                setDraftFees(db.feeBrackets.map((b) => ({ ...b })));
+                setEditingFees(true);
+              }}
+              className="motaman-btn-secondary py-2 px-4 text-xs"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              {t('تعديل الرسوم', 'Edit Fees')}
+            </button>
+          ) : (
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setEditingFees(false)} className="motaman-btn-secondary py-2 px-4 text-xs">
+                {t('إلغاء', 'Cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  updateDb((prev) => ({ ...prev, feeBrackets: draftFees }));
+                  setEditingFees(false);
+                  toast(t('تم حفظ جدول رسوم التطبيق بنجاح!', 'App fee brackets saved!'), 'success');
+                }}
+                className="motaman-btn-primary py-2 px-5 text-xs"
+              >
+                <Save className="w-3.5 h-3.5" />
+                {t('حفظ التغييرات', 'Save Fees')}
+              </button>
+            </div>
+          )}
         </div>
         <table className="w-full text-xs text-start min-w-[420px]">
           <thead>
@@ -676,16 +756,25 @@ export const OwnerPage: React.FC = () => {
             </tr>
           </thead>
           <tbody className="divide-y divide-motaman-100">
-            {db.feeBrackets.map((b) => (
+            {(editingFees ? draftFees : db.feeBrackets).map((b) => (
               <tr key={b.id}>
                 <td className="p-2.5 font-bold text-slate-700">{t(b.labelAr, b.labelEn)}</td>
                 <td className="p-2.5">
-                  <input
-                    type="number"
-                    className="motaman-input max-w-[140px] py-1.5 text-xs font-black text-motaman-800"
-                    value={b.fee}
-                    onChange={(e) => handleEditFeeBracket(b.id, Number(e.target.value) || 0)}
-                  />
+                  {editingFees ? (
+                    <input
+                      type="number"
+                      className="motaman-input max-w-[140px] py-1.5 text-xs font-black text-motaman-800"
+                      value={b.fee}
+                      onChange={(e) => {
+                        const val = Number(e.target.value) || 0;
+                        setDraftFees((prev) => prev.map((x) => (x.id === b.id ? { ...x, fee: val } : x)));
+                      }}
+                    />
+                  ) : (
+                    <span className="font-black text-motaman-800">
+                      {b.fee.toLocaleString('en-US')} {t('ج.م', 'EGP')}
+                    </span>
+                  )}
                 </td>
               </tr>
             ))}
