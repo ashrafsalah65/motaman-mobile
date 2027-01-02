@@ -3,7 +3,8 @@ const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './Motamn.ico',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
   './assets/market.jpg',
   './assets/merchant.jpg'
 ];

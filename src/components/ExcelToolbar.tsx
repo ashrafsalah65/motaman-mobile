@@ -27,7 +27,7 @@ export const ExcelToolbar: React.FC<ExcelToolbarProps> = ({
 
   const handleExport = () => {
     exportToExcel(rows, fileName, sheetName);
-    toast(t(`تم تصدير ملف Excel: ${fileName}.xlsx`, `Exported Excel: ${fileName}.xlsx`), 'success');
+    toast(t(`تم تجهيز ملف Excel: ${fileName}.xlsx (حفظ / مشاركة)`, `Excel ready: ${fileName}.xlsx (Save / Share)`), 'success');
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {

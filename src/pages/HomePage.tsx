@@ -26,7 +26,9 @@ import {
   Sparkles,
   Download,
   TrendingUp,
-  Bell
+  Bell,
+  Tags,
+  Percent
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { RouteId } from '../types';
@@ -80,17 +82,20 @@ export const HomePage: React.FC = () => {
     { id: 'sources', ar: 'مصادر البضائع', en: 'Goods Sources', descAr: 'بحري، قبلي، والخارج', descEn: 'Delta, Upper Egypt & abroad', icon: MapPin, color: 'from-blue-700 to-blue-500' },
     { id: 'preferences', ar: 'المفضلة (6 أشهر)', en: 'Preferences', descAr: 'أفضل تاجر تعاملت معه', descEn: 'Best merchant (6 mo)', icon: Star, color: 'from-amber-500 to-orange-500' },
     { id: 'share', ar: 'مشاركة التطبيق', en: 'Share App', descAr: 'أرسل مؤتمن لشركائك', descEn: 'Invite merchants & buyers', icon: Share2, color: 'from-violet-600 to-indigo-500' },
-    { id: 'search', ar: 'بحث شامل', en: 'Global Search', descAr: 'بالاسم، الهاتف أو العنوان', descEn: 'By name, phone or address', icon: Search, color: 'from-slate-700 to-motaman-700' }
+    { id: 'search', ar: 'بحث شامل', en: 'Global Search', descAr: 'بالاسم، الهاتف أو العنوان', descEn: 'By name, phone or address', icon: Search, color: 'from-slate-700 to-motaman-700' },
+    { id: 'trade_types', ar: 'أنواع تجارة إضافية', en: 'Add Trade Types', descAr: 'أضف نشاطك التجاري بحرية', descEn: 'Add custom trade categories', icon: Tags, color: 'from-teal-600 to-emerald-500' }
   ];
 
-  const moduleTiles: {
+  const allModuleTiles: {
     id: RouteId;
     ar: string;
     en: string;
     icon: React.ComponentType<any>;
     accent: string;
     badge?: number;
+    ownerOnly?: boolean;
   }[] = [
+    { id: 'fees_policy', ar: 'رسوم التطبيق والسياسة', en: 'App Fees & Policy', icon: Percent, accent: 'bg-gradient-to-l from-motaman-600 to-sky-600 text-white border-motaman-600' },
     { id: 'inventory', ar: 'المخزون والأرباح', en: 'Inventory & Profit', icon: Package, accent: 'bg-motaman-50 text-motaman-700 border-motaman-200' },
     { id: 'customers', ar: 'العملاء والتقسيط', en: 'Customers & Plans', icon: ShoppingBag, accent: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
     { id: 'distinguished', ar: 'التجار المتميزون (500)', en: 'Distinguished (500)', icon: Star, accent: 'bg-amber-50 text-amber-700 border-amber-200' },
@@ -101,13 +106,16 @@ export const HomePage: React.FC = () => {
     { id: 'travel', ar: 'النقل والسفر والقطارات', en: 'Transport & Travel', icon: Plane, accent: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
     { id: 'emergency', ar: 'أرقام الطوارئ', en: 'Emergency Numbers', icon: PhoneCall, accent: 'bg-rose-50 text-rose-700 border-rose-200' },
     { id: 'guidance', ar: 'إرشادات إدارة التجارة', en: 'Business Guidance', icon: BookOpen, accent: 'bg-violet-50 text-violet-700 border-violet-200' },
-    { id: 'inquiries', ar: 'الاستعلامات والمتأخرين', en: 'Inquiries', icon: HelpCircle, accent: 'bg-orange-50 text-orange-700 border-orange-200' },
     { id: 'promotions', ar: 'الدعاية والعروض', en: 'Promotions & Ads', icon: Megaphone, accent: 'bg-pink-50 text-pink-700 border-pink-200' },
-    { id: 'fraud_detector', ar: 'كشف تقليل المبيعات', en: 'Under-Report Detector', icon: ShieldAlert, accent: 'bg-red-50 text-red-700 border-red-200', badge: flaggedCount || undefined },
-    { id: 'owner', ar: 'شاشة المالك والحظر', en: 'Owner & Blocking', icon: ShieldCheck, accent: 'bg-motaman-900 text-white border-motaman-900' },
     { id: 'excel_hub', ar: 'مركز ملفات Excel', en: 'Excel Files Hub', icon: FileSpreadsheet, accent: 'bg-emerald-600 text-white border-emerald-600' },
-    { id: 'terms', ar: 'الشروط وشرح البرنامج', en: 'Terms & Guide', icon: BookOpen, accent: 'bg-slate-100 text-slate-800 border-slate-200' }
+    { id: 'terms', ar: 'الشروط وشرح البرنامج', en: 'Terms & Guide', icon: BookOpen, accent: 'bg-slate-100 text-slate-800 border-slate-200' },
+    // Strictly hidden from everyone except the App Owner (Ashraf Salah)
+    { id: 'inquiries', ar: 'الاستعلامات والمتأخرين', en: 'Inquiries', icon: HelpCircle, accent: 'bg-orange-50 text-orange-700 border-orange-200', ownerOnly: true },
+    { id: 'fraud_detector', ar: 'كشف تقليل المبيعات', en: 'Under-Report Detector', icon: ShieldAlert, accent: 'bg-red-50 text-red-700 border-red-200', badge: flaggedCount || undefined, ownerOnly: true },
+    { id: 'owner', ar: 'شاشة المالك والحظر', en: 'Owner & Blocking', icon: ShieldCheck, accent: 'bg-motaman-900 text-white border-motaman-900', ownerOnly: true }
   ];
+
+  const moduleTiles = allModuleTiles.filter((tile) => !tile.ownerOnly || isOwner);
 
   const handlePrimaryClick = async (id: RouteId | 'share') => {
     if (id === 'share') {
@@ -209,18 +217,18 @@ export const HomePage: React.FC = () => {
               <button
                 key={btn.id}
                 onClick={() => handlePrimaryClick(btn.id)}
-                className="motaman-card-hover p-4 flex items-center gap-3 text-start group"
+                className="motaman-card-hover p-3.5 sm:p-4 flex flex-col sm:flex-row items-center sm:items-center gap-2 sm:gap-3 text-center sm:text-start group"
               >
                 <div
-                  className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${btn.color} text-white flex items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition-transform`}
+                  className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br ${btn.color} text-white flex items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition-transform`}
                 >
-                  <Icon className="w-6 h-6" />
+                  <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-black text-motaman-900 truncate">
+                <div className="min-w-0 w-full">
+                  <p className="text-xs sm:text-sm font-black text-motaman-900 leading-snug">
                     {t(btn.ar, btn.en)}
                   </p>
-                  <p className="text-[11px] text-slate-500 font-semibold truncate">
+                  <p className="text-[10px] sm:text-[11px] text-slate-500 font-semibold leading-tight mt-0.5">
                     {t(btn.descAr, btn.descEn)}
                   </p>
                 </div>

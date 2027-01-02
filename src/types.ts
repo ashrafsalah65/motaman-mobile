@@ -18,6 +18,8 @@ export type RouteId =
   | 'sources'
   | 'preferences'
   | 'search'
+  | 'trade_types'
+  | 'fees_policy'
   | 'branches'
   | 'transport_plan'
   | 'services'
@@ -121,6 +123,14 @@ export interface InventoryItem {
   createdAt: string;
 }
 
+export interface CustomTradeType {
+  id: string;
+  ar: string;
+  en: string;
+  createdBy: string;
+  createdAt: string;
+}
+
 export interface FinancialTransaction {
   id: string;
   dealType: 'merchant_to_merchant' | 'customer_to_merchant' | 'partnership' | 'bank_payment';
@@ -128,6 +138,8 @@ export interface FinancialTransaction {
   tradeType: string;
   merchantId: string;
   merchantName: string;
+  buyerMerchantId?: string;
+  buyerMerchantName?: string;
   counterpartyName: string;
   counterpartyPhone: string;
   ownerId: string;
@@ -137,10 +149,14 @@ export interface FinancialTransaction {
   remainingAmount: number;
   dueDate: string;
   paymentMethod: 'cash' | 'instapay' | 'bank' | 'installment' | 'check';
+  paymentTerm?: 'cash' | 'installment';
+  installmentMonths?: number;
   appFee: number;
   customerFeeShare: number;
   merchantFeeShare: number;
   feeStatus: 'paid' | 'unpaid' | 'pending_verification';
+  feeAgreed?: boolean;
+  contactUnlocked?: boolean;
   feePaidRef?: string;
   feeSubmittedAt?: string;
   isUnderReported?: boolean;
@@ -337,6 +353,8 @@ export interface AppDatabase {
   transportPlans: TransportPlan[];
   banks: BankEntry[];
   fxRates: FxRate[];
+  fxLastUpdatedAt?: string;
+  customTradeTypes: CustomTradeType[];
   additionalMarkets: MarketItem[];
   inquiries: InquiryItem[];
   promotions: PromotionItem[];

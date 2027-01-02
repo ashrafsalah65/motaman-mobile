@@ -17,7 +17,7 @@ import { UserRole } from '../types';
 import { TermsModal } from './TermsModal';
 
 export const AuthScreen: React.FC = () => {
-  const { db, updateDb, lang, setLang, t, login, registerUser, toast, merchantCount, customerCount } =
+  const { db, updateDb, lang, setLang, t, login, registerUser, toast, merchantCount, customerCount, cloudStatus } =
     useApp();
 
   const [mode, setMode] = useState<'login' | 'register' | 'additions'>('login');
@@ -86,22 +86,12 @@ export const AuthScreen: React.FC = () => {
     login(found);
   };
 
-  const handleQuickDemoFill = (role: 'owner' | 'merchant' | 'customer') => {
+  const handleQuickDemoFill = (role: 'owner') => {
     if (role === 'owner') {
       setLoginName('Ashraf Salah');
       setLoginPassword('admin');
       setLoginRole('owner');
       setLoginSecurity('motaman');
-    } else if (role === 'merchant') {
-      setLoginName('الحاج محمود العطار');
-      setLoginPassword('1234');
-      setLoginRole('large_merchant');
-      setLoginSecurity('مصر');
-    } else {
-      setLoginName('كريم عبدالله');
-      setLoginPassword('1234');
-      setLoginRole('customer');
-      setLoginSecurity('شقة');
     }
     setLoginError('');
   };
@@ -180,7 +170,7 @@ export const AuthScreen: React.FC = () => {
       <div className="flex items-center justify-between px-4 sm:px-8 py-4 border-b border-motaman-100 bg-gradient-to-l from-white to-motaman-50/70">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-2xl bg-white shadow-md border border-motaman-100 flex items-center justify-center p-1.5">
-            <img src="./Motamn.ico" alt="Mo'taman" className="w-8 h-8 object-contain" />
+            <img src="./assets/icon-192.png" alt="Mo'taman" className="w-9 h-9 object-contain" />
           </div>
           <div>
             <p className="text-base font-black text-motaman-900 leading-tight">
@@ -372,7 +362,7 @@ export const AuthScreen: React.FC = () => {
                     className="motaman-input"
                     value={loginSecurity}
                     onChange={(e) => setLoginSecurity(e.target.value)}
-                    placeholder={t('مثال: motaman', 'e.g. motaman')}
+                    placeholder={t('أدخل عبارة الأمان الخاصة بك', 'Enter your security statement')}
                     required
                   />
                 </div>
@@ -388,34 +378,19 @@ export const AuthScreen: React.FC = () => {
                   <span>{t('دخول إلى مؤتمن', 'Sign In to Mo’taman')}</span>
                 </button>
 
-                {/* Quick Demo Fill */}
-                <div className="pt-2 border-t border-motaman-100">
-                  <p className="text-[11px] font-bold text-slate-500 text-center mb-2">
-                    {t('دخول تجريبي سريع للاختبار:', 'Quick Demo Fill:')}
-                  </p>
-                  <div className="flex flex-wrap justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleQuickDemoFill('owner')}
-                      className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-motaman-50 text-motaman-800 border border-motaman-200 hover:bg-motaman-100"
-                    >
-                      {t('المالك (Ashraf Salah)', 'Owner (Ashraf Salah)')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleQuickDemoFill('merchant')}
-                      className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100"
-                    >
-                      {t('تاجر (الحاج محمود)', 'Merchant')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleQuickDemoFill('customer')}
-                      className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
-                    >
-                      {t('عميل (كريم)', 'Customer')}
-                    </button>
-                  </div>
+                {/* Live Cloud Status (NO demo credentials or quick-fill buttons) */}
+                <div className="pt-2 border-t border-motaman-100 flex flex-col items-center gap-2">
+                  <span
+                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                      cloudStatus === 'connected'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-amber-50 text-amber-700 border border-amber-200'
+                    }`}
+                  >
+                    {cloudStatus === 'connected'
+                      ? t('🟢 متصل بقاعدة بيانات Firebase السحابية الحقيقية', '🟢 Connected to Firebase Cloud')
+                      : t('🟡 الوضع المحلي — اربط Firebase لتوحيد الأرقام بين الموبايلات', '🟡 Local mode — connect Firebase for multi-device sync')}
+                  </span>
                 </div>
               </form>
             ) : (

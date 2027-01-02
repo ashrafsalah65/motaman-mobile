@@ -67,7 +67,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </button>
             ) : (
               <div className="w-10 h-10 rounded-2xl bg-white border border-motaman-200 shadow-sm flex items-center justify-center p-1 shrink-0">
-                <img src="./Motamn.ico" alt="Mo'taman" className="w-8 h-8 object-contain" />
+                <img src="./assets/icon-192.png" alt="Mo'taman" className="w-9 h-9 object-contain" />
               </div>
             )}
             <div className="min-w-0">

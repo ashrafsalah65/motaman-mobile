@@ -1,13 +1,16 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { AppAlert, AppDatabase, Language, RouteId, UserAccount } from '../types';
 import { createSeedDatabase } from '../data/seedDb';
 import { FRIENDLY_48H_MESSAGES, ROTATING_100_NOTICES } from '../data/rotatingNotices';
 import { playFriendlyChime, playWarningSound } from '../lib/audio';
 import { fireImmediateNotification, requestNotificationPermission } from '../lib/notifications';
+import { saveUserToCloud, subscribeToCloudDatabase, syncDatabaseDiff } from '../lib/cloudDb';
 
-const DB_KEY = 'motaman_db_v1';
-const USER_KEY = 'motaman_current_user_v1';
+const DB_KEY = 'motaman_db_v2';
+const USER_KEY = 'motaman_current_user_v2';
 const LANG_KEY = 'motaman_lang_v1';
+
+export type CloudStatus = 'connected' | 'offline' | 'unconfigured';
 
 interface ToastMessage {
   id: string;
@@ -44,6 +47,7 @@ interface AppContextValue {
   dismissToast: (id: string) => void;
   merchantCount: number;
   customerCount: number;
+  cloudStatus: CloudStatus;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -81,6 +85,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedMerchantId, setSelectedMerchantId] = useState<string | null>(null);
   const [ownerGateUnlocked, setOwnerGateUnlocked] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [cloudStatus, setCloudStatus] = useState<CloudStatus>('unconfigured');
+  const dbRef = useRef<AppDatabase>(db);
+  dbRef.current = db;
+
+  // Ensure default owner account is never missing even on an empty Firestore database
+  const ensureOwner = useCallback((users: UserAccount[]): UserAccount[] => {
+    const hasOwner = users.some((u) => u.role === 'owner');
+    if (hasOwner) return users;
+    const defaultOwner = createSeedDatabase().users[0];
+    return [defaultOwner, ...users];
+  }, []);
+
+  // Subscribe to real-time Firebase Firestore updates across all phones
+  useEffect(() => {
+    const unsub = subscribeToCloudDatabase(
+      (patch) => {
+        setDb((prev) => ({
+          ...prev,
+          ...patch,
+          ...(patch.users ? { users: ensureOwner(patch.users) } : {})
+        }));
+      },
+      (status) => {
+        setCloudStatus(status);
+        // Count this device locally once when Firebase isn't configured yet
+        if (status === 'unconfigured') {
+          const LOCAL_COUNT_FLAG = 'motaman_local_device_counted_v1';
+          if (!localStorage.getItem(LOCAL_COUNT_FLAG)) {
+            localStorage.setItem(LOCAL_COUNT_FLAG, new Date().toISOString());
+            setDb((prev) => ({
+              ...prev,
+              officialDownloads: Math.max(1, prev.officialDownloads + 1)
+            }));
+          } else {
+            setDb((prev) =>
+              prev.officialDownloads < 1 ? { ...prev, officialDownloads: 1 } : prev
+            );
+          }
+        }
+      }
+    );
+    return unsub;
+  }, [ensureOwner]);
 
   // Persist DB
   useEffect(() => {
@@ -133,14 +180,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const updateDb = useCallback((updater: (prev: AppDatabase) => AppDatabase) => {
-    setDb((prev) => updater(prev));
+    setDb((prev) => {
+      const next = updater(prev);
+      syncDatabaseDiff(prev, next);
+      return next;
+    });
   }, []);
 
   const resetDb = useCallback(() => {
     const seed = createSeedDatabase();
+    const prev = dbRef.current;
     setDb(seed);
+    syncDatabaseDiff(prev, seed);
     localStorage.setItem(DB_KEY, JSON.stringify(seed));
-    toast(t('تمت استعادة البيانات الافتراضية للتطبيق', 'Default demo data restored'), 'info');
+    toast(t('تم تصفير البيانات بنجاح (بداية نظيفة حقيقية)', 'All data cleared (clean production start)'), 'info');
   }, [t, toast]);
 
   const login = useCallback((account: UserAccount) => {
@@ -164,10 +217,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         id: `u-${Date.now()}`,
         createdAt: new Date().toISOString()
       };
-      setDb((prev) => ({
-        ...prev,
-        users: [created, ...prev.users]
-      }));
+      const roleAr =
+        created.role === 'customer'
+          ? 'عميل جديد'
+          : created.role === 'large_merchant'
+          ? 'تاجر كبير / معتمد'
+          : 'تاجر صغير';
+      const newAlert: AppAlert = {
+        id: `al-reg-${Date.now()}`,
+        titleAr: `👤 تسجيل ${roleAr}: ${created.name}`,
+        titleEn: `👤 New ${created.role} registered: ${created.name}`,
+        bodyAr: `رقم الهاتف: ${created.primaryPhone} — تم التسجيل وحفظ البيانات في قاعدة البيانات.`,
+        bodyEn: `Phone: ${created.primaryPhone} — Saved to database.`,
+        severity: 'success',
+        sound: 'chime',
+        recipientName: 'Ashraf Salah (Owner)',
+        read: false,
+        createdAt: created.createdAt,
+        category: 'system'
+      };
+      setDb((prev) => {
+        const next: AppDatabase = {
+          ...prev,
+          users: [created, ...prev.users],
+          alerts: [newAlert, ...prev.alerts]
+        };
+        syncDatabaseDiff(prev, next);
+        return next;
+      });
+      saveUserToCloud(created).catch(() => {});
       return created;
     },
     []
@@ -181,10 +259,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createdAt: new Date().toISOString(),
         read: false
       };
-      setDb((prev) => ({
-        ...prev,
-        alerts: [entry, ...prev.alerts]
-      }));
+      setDb((prev) => {
+        const next = { ...prev, alerts: [entry, ...prev.alerts] };
+        syncDatabaseDiff(prev, next);
+        return next;
+      });
       if (alert.sound === 'warning') playWarningSound();
       if (alert.sound === 'chime') playFriendlyChime();
       fireImmediateNotification(
@@ -293,7 +372,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toasts,
         dismissToast,
         merchantCount,
-        customerCount
+        customerCount,
+        cloudStatus
       }}
     >
       {children}

@@ -1,13 +1,29 @@
-import React from 'react';
-import { ShieldAlert, CheckCircle2, AlertTriangle, TrendingUp } from 'lucide-react';
+import React, { useState } from 'react';
+import { ShieldAlert, CheckCircle2, AlertTriangle, TrendingUp, Edit3, Save, X, Lock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { MarketBenchmark } from '../types';
 import { calculateAppFee } from '../lib/fees';
 import { ExcelToolbar } from '../components/ExcelToolbar';
 import { ContactButtons } from '../components/ContactButtons';
 import { formatCurrency } from '../lib/contact';
 
 export const FraudDetectorPage: React.FC = () => {
-  const { db, updateDb, lang, t, addAlert, toast } = useApp();
+  const { db, updateDb, lang, t, isOwner, addAlert, toast } = useApp();
+  const [editingBenchmarks, setEditingBenchmarks] = useState(false);
+  const [draftBenchmarks, setDraftBenchmarks] = useState<MarketBenchmark[]>(db.benchmarks);
+
+  if (!isOwner) {
+    return (
+      <div className="max-w-md mx-auto py-12 text-center">
+        <div className="motaman-card p-6 space-y-3 border-rose-200">
+          <Lock className="w-8 h-8 text-rose-600 mx-auto" />
+          <h2 className="text-lg font-black text-rose-800">
+            {t('شاشة خاصة بمالك التطبيق فقط', 'Owner-Only Screen')}
+          </h2>
+        </div>
+      </div>
+    );
+  }
 
   const flagged = db.transactions.filter((tx) => tx.isUnderReported);
 
@@ -43,11 +59,27 @@ export const FraudDetectorPage: React.FC = () => {
     toast(t('تم تصحيح قيمة الصفقة وتحديث رسوم التطبيق!', 'Deal corrected & fee updated!'), 'success');
   };
 
-  const handleUpdateBenchmark = (id: string, field: 'minExpectedPrice' | 'typicalPrice', val: number) => {
+  const startEditBenchmarks = () => {
+    setDraftBenchmarks(db.benchmarks.map((b) => ({ ...b })));
+    setEditingBenchmarks(true);
+  };
+
+  const cancelEditBenchmarks = () => {
+    setDraftBenchmarks(db.benchmarks);
+    setEditingBenchmarks(false);
+  };
+
+  const saveBenchmarks = () => {
     updateDb((prev) => ({
       ...prev,
-      benchmarks: prev.benchmarks.map((b) => (b.id === id ? { ...b, [field]: val } : b))
+      benchmarks: draftBenchmarks
     }));
+    setEditingBenchmarks(false);
+    toast(t('تم حفظ المعايير السعرية المرجعية للسوق بنجاح!', 'Market benchmarks saved successfully!'), 'success');
+  };
+
+  const updateDraftField = (id: string, field: 'minExpectedPrice' | 'typicalPrice', val: number) => {
+    setDraftBenchmarks((prev) => prev.map((b) => (b.id === id ? { ...b, [field]: val } : b)));
   };
 
   const exportRows = flagged.map((tx) => ({
@@ -61,18 +93,20 @@ export const FraudDetectorPage: React.FC = () => {
     Note: tx.fraudNote
   }));
 
+  const rowsToShow = editingBenchmarks ? draftBenchmarks : db.benchmarks;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-rose-700 flex items-center gap-2">
             <ShieldAlert className="w-6 h-6" />
-            {t('النظام الذكي لكشف تقليل قيمة المبيعات', 'Smart Under-Reported Sales Detector')}
+            {t('النظام الذكي لكشف تقليل قيمة المبيعات (للمالك فقط)', 'Smart Under-Reported Sales Detector (Owner Only)')}
           </h1>
           <p className="text-xs text-slate-600 mt-0.5">
             {t(
               'يكتشف تلقائياً إدخال سيارة أو شقة أو عقار بسعر غير واقعي (مثل 100,000 بدلاً من 2 مليون جنيه) لضمان سداد النسبة العادلة.',
-              'Automatically flags unrealistic declared prices (e.g., 100,000 EGP instead of 2M EGP for a car or apartment) so the right app fee is protected.'
+              'Automatically flags unrealistic declared prices (e.g., 100,000 EGP instead of 2M EGP) so the right app fee is protected.'
             )}
           </p>
         </div>
@@ -143,12 +177,32 @@ export const FraudDetectorPage: React.FC = () => {
         )}
       </section>
 
-      {/* Market Benchmarks Reference */}
+      {/* Market Benchmarks Reference — Owner-only Edit & Save buttons */}
       <section className="motaman-card p-4 space-y-3 overflow-x-auto">
-        <h2 className="text-base font-black text-motaman-900 flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-motaman-600" />
-          {t('المعايير السعرية المرجعية للسوق (قابلة للتعديل)', 'Market Reference Benchmarks (Editable)')}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-black text-motaman-900 flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-motaman-600" />
+            {t('المعايير السعرية المرجعية للسوق (تعديل للمالك فقط)', 'Market Reference Benchmarks (Owner Edit Only)')}
+          </h2>
+          {!editingBenchmarks ? (
+            <button onClick={startEditBenchmarks} className="motaman-btn-secondary py-2 px-4 text-xs">
+              <Edit3 className="w-3.5 h-3.5" />
+              {t('تعديل الأسعار المرجعية', 'Edit Benchmarks')}
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <button onClick={cancelEditBenchmarks} className="motaman-btn-secondary py-2 px-4 text-xs">
+                <X className="w-3.5 h-3.5" />
+                {t('إلغاء', 'Cancel')}
+              </button>
+              <button onClick={saveBenchmarks} className="motaman-btn-primary py-2 px-5 text-xs">
+                <Save className="w-3.5 h-3.5" />
+                {t('حفظ التعديلات', 'Save Changes')}
+              </button>
+            </div>
+          )}
+        </div>
+
         <table className="w-full text-xs min-w-[520px]">
           <thead>
             <tr className="bg-motaman-50 text-motaman-900 font-extrabold">
@@ -158,24 +212,36 @@ export const FraudDetectorPage: React.FC = () => {
             </tr>
           </thead>
           <tbody className="divide-y divide-motaman-100">
-            {db.benchmarks.map((b) => (
+            {rowsToShow.map((b) => (
               <tr key={b.id}>
                 <td className="p-2.5 font-bold text-motaman-900">{t(b.tradeTypeAr, b.tradeType)}</td>
                 <td className="p-2.5">
-                  <input
-                    type="number"
-                    className="motaman-input max-w-[160px] py-1.5 text-xs"
-                    value={b.minExpectedPrice}
-                    onChange={(e) => handleUpdateBenchmark(b.id, 'minExpectedPrice', Number(e.target.value) || 0)}
-                  />
+                  {editingBenchmarks ? (
+                    <input
+                      type="number"
+                      className="motaman-input max-w-[160px] py-1.5 text-xs font-bold"
+                      value={b.minExpectedPrice}
+                      onChange={(e) => updateDraftField(b.id, 'minExpectedPrice', Number(e.target.value) || 0)}
+                    />
+                  ) : (
+                    <span className="font-black text-slate-800">
+                      {b.minExpectedPrice.toLocaleString('en-US')} {t('ج.م', 'EGP')}
+                    </span>
+                  )}
                 </td>
                 <td className="p-2.5">
-                  <input
-                    type="number"
-                    className="motaman-input max-w-[160px] py-1.5 text-xs"
-                    value={b.typicalPrice}
-                    onChange={(e) => handleUpdateBenchmark(b.id, 'typicalPrice', Number(e.target.value) || 0)}
-                  />
+                  {editingBenchmarks ? (
+                    <input
+                      type="number"
+                      className="motaman-input max-w-[160px] py-1.5 text-xs font-bold"
+                      value={b.typicalPrice}
+                      onChange={(e) => updateDraftField(b.id, 'typicalPrice', Number(e.target.value) || 0)}
+                    />
+                  ) : (
+                    <span className="font-black text-motaman-700">
+                      {b.typicalPrice.toLocaleString('en-US')} {t('ج.م', 'EGP')}
+                    </span>
+                  )}
                 </td>
               </tr>
             ))}

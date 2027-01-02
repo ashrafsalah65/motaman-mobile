@@ -15,9 +15,9 @@ export const DEFAULT_FEE_BRACKETS: FeeBracket[] = [
   { id: 'f8', min: 5000000, max: 10000000, fee: 500, labelAr: '5 مليون – 10 مليون جنيه', labelEn: '5M – 10M EGP' },
   { id: 'f9', min: 10000000, max: 50000000, fee: 5000, labelAr: '10 مليون – 50 مليون جنيه', labelEn: '10M – 50M EGP' },
   { id: 'f10', min: 50000000, max: 100000000, fee: 10000, labelAr: '50 مليون – 100 مليون جنيه', labelEn: '50M – 100M EGP' },
+  { id: 'f10b', min: 100000000, max: 100000000, fee: 20000, labelAr: 'أكثر من 100 مليون جنيه', labelEn: 'More than 100 million EGP' },
   { id: 'f11', min: 100000000, max: 500000000, fee: 50000, labelAr: '100 مليون – 500 مليون جنيه', labelEn: '100M – 500M EGP' },
-  { id: 'f12', min: 500000000, max: 1000000000, fee: 100000, labelAr: 'أكثر من 500 مليون – 1 مليار', labelEn: '500M – 1B EGP' },
-  { id: 'f13', min: 1000000000, max: null, fee: 100000, labelAr: 'أكثر من 1 مليار جنيه', labelEn: 'Over 1B EGP' }
+  { id: 'f12', min: 500000000, max: 1000000000, fee: 100000, labelAr: 'أكثر من 500 مليون – 1 مليار', labelEn: 'More than 500 million – 1 billion EGP' }
 ];
 
 export function calculateAppFee(amount: number, brackets: FeeBracket[] = DEFAULT_FEE_BRACKETS): number {

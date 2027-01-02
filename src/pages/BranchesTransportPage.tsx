@@ -123,22 +123,26 @@ export const TransportPlanPage: React.FC = () => {
   const { db, updateDb, lang, t, toast } = useApp();
   const [dealTitle, setDealTitle] = useState('');
   const [merchantName, setMerchantName] = useState(db.merchants[0]?.name || '');
-  const [goodsValue, setGoodsValue] = useState(100000);
-  const [distanceKm, setDistanceKm] = useState(30);
-  const [loadingCost, setLoadingCost] = useState(1000);
+  const [goodsValue, setGoodsValue] = useState(0);
+  const [distanceKm, setDistanceKm] = useState(0);
+  const [loadingCost, setLoadingCost] = useState(0);
   const [payer, setPayer] = useState<'buying_merchant' | 'large_merchant'>('buying_merchant');
   const [vehicleOwner, setVehicleOwner] = useState<'large_merchant' | 'buying_merchant'>('large_merchant');
 
   const transportCost = useMemo(() => {
+    if (!distanceKm || distanceKm <= 0) return 0;
     const ratePerKm = vehicleOwner === 'large_merchant' ? 55 : 42;
-    return Math.round(distanceKm * ratePerKm + 500);
+    return Math.round(distanceKm * ratePerKm);
   }, [distanceKm, vehicleOwner]);
 
   const finalSettledAmount = useMemo(() => {
-    const totalLogistics = transportCost + loadingCost;
+    const totalLogistics = transportCost + (loadingCost || 0);
+    if ((goodsValue || 0) <= 0 && totalLogistics <= 0) return 0;
     // If buying merchant paid → deduct from amount owed to large merchant.
     // If large merchant bears cost → add transport & loading to invoice amount.
-    return payer === 'buying_merchant' ? goodsValue - totalLogistics : goodsValue + totalLogistics;
+    return payer === 'buying_merchant'
+      ? Math.max(0, (goodsValue || 0) - totalLogistics)
+      : (goodsValue || 0) + totalLogistics;
   }, [goodsValue, loadingCost, payer, transportCost]);
 
   const handleSave = (e: React.FormEvent) => {

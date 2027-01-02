@@ -209,10 +209,15 @@ export const MerchantsPage: React.FC<MerchantsPageProps> = ({ mode }) => {
     if (!ok) return;
     updateDb((prev) => ({
       ...prev,
-      merchants: prev.merchants.filter((item) => item.id !== m.id)
+      merchants: prev.merchants.filter((item) => item.id !== m.id),
+      users: prev.users.filter(
+        (u) =>
+          u.role === 'owner' ||
+          (u.merchantId !== m.id && u.primaryPhone !== m.primaryPhone)
+      )
     }));
     setShowForm(false);
-    toast(t('تم حذف حساب التاجر نهائياً', 'Merchant account permanently deleted'), 'warning');
+    toast(t('تم حذف حساب التاجر نهائياً وتحديث الأعداد', 'Merchant account permanently deleted & counts updated'), 'warning');
   };
 
   const handleRemoveFavorite = (m: Merchant) => {
@@ -542,6 +547,11 @@ export const MerchantsPage: React.FC<MerchantsPageProps> = ({ mode }) => {
                   <select className="motaman-input" value={tradeType} onChange={(e) => setTradeType(e.target.value)}>
                     {TRADE_TYPES.map((tr) => (
                       <option key={tr.id} value={tr.id}>
+                        {t(tr.ar, tr.en)}
+                      </option>
+                    ))}
+                    {(db.customTradeTypes || []).map((tr) => (
+                      <option key={tr.id} value={tr.ar}>
                         {t(tr.ar, tr.en)}
                       </option>
                     ))}

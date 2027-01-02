@@ -1,7 +1,47 @@
 import * as XLSX from 'xlsx';
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+
+async function saveAndShareWorkbook(wb: XLSX.WorkBook, fileName: string): Promise<void> {
+  const cleanName = fileName.endsWith('.xlsx') ? fileName : `${fileName}.xlsx`;
+
+  if (Capacitor.isNativePlatform()) {
+    const base64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' }) as string;
+    const saved = await Filesystem.writeFile({
+      path: cleanName,
+      data: base64,
+      directory: Directory.Cache,
+      recursive: true
+    });
+
+    // Also attempt saving a persistent copy in Documents
+    try {
+      await Filesystem.writeFile({
+        path: `Motaman/${cleanName}`,
+        data: base64,
+        directory: Directory.Documents,
+        recursive: true
+      });
+    } catch {
+      // Documents may be restricted on some Android versions; Cache + Share always works
+    }
+
+    await Share.share({
+      title: cleanName,
+      text: `Mo'taman Excel Export: ${cleanName}`,
+      files: [saved.uri],
+      dialogTitle: `Save / Share ${cleanName}`
+    });
+    return;
+  }
+
+  // Standard web browser download
+  XLSX.writeFile(wb, cleanName);
+}
 
 /**
- * Export an array of objects to a clean .xlsx file.
+ * Export an array of objects to a clean .xlsx file (works on Android APK, iOS & Web).
  */
 export function exportToExcel<T extends Record<string, any>>(
   rows: T[],
@@ -12,12 +52,13 @@ export function exportToExcel<T extends Record<string, any>>(
   const ws = XLSX.utils.json_to_sheet(safeRows);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
-  const cleanName = fileName.endsWith('.xlsx') ? fileName : `${fileName}.xlsx`;
-  XLSX.writeFile(wb, cleanName);
+  saveAndShareWorkbook(wb, fileName).catch((err) => {
+    console.error('Excel export failed:', err);
+  });
 }
 
 /**
- * Export multiple sheets in a single workbook.
+ * Export multiple sheets in a single workbook (works on Android APK, iOS & Web).
  */
 export function exportWorkbookToExcel(
   sheets: { name: string; rows: Record<string, any>[] }[],
@@ -29,8 +70,9 @@ export function exportWorkbookToExcel(
     const ws = XLSX.utils.json_to_sheet(safeRows);
     XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
   });
-  const cleanName = fileName.endsWith('.xlsx') ? fileName : `${fileName}.xlsx`;
-  XLSX.writeFile(wb, cleanName);
+  saveAndShareWorkbook(wb, fileName).catch((err) => {
+    console.error('Excel workbook export failed:', err);
+  });
 }
 
 /**

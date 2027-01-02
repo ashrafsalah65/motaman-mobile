@@ -47,6 +47,8 @@ export function createSeedDatabase(): AppDatabase {
     transportPlans: [],
     banks: DEFAULT_BANKS,
     fxRates: DEFAULT_FX_RATES,
+    fxLastUpdatedAt: undefined,
+    customTradeTypes: [],
     additionalMarkets: DEFAULT_ADDITIONAL_MARKETS,
     inquiries: [],
     promotions: [],

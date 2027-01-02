@@ -259,6 +259,9 @@ export const CustomersPage: React.FC = () => {
                     {TRADE_TYPES.map((tr) => (
                       <option key={tr.id} value={tr.id}>{t(tr.ar, tr.en)}</option>
                     ))}
+                    {(db.customTradeTypes || []).map((tr) => (
+                      <option key={tr.id} value={tr.ar}>{t(tr.ar, tr.en)}</option>
+                    ))}
                   </select>
                 </div>
               </div>

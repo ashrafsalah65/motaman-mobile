@@ -49,7 +49,7 @@ export async function scheduleBackgroundNotification(opts: {
     if ('Notification' in window && Notification.permission === 'granted') {
       const delay = opts.at.getTime() - Date.now();
       if (delay <= 5000) {
-        new Notification(opts.title, { body: opts.body, icon: './Motamn.ico' });
+        new Notification(opts.title, { body: opts.body, icon: './assets/icon-192.png' });
       }
       return true;
     }
@@ -75,7 +75,7 @@ export async function fireImmediateNotification(title: string, body: string) {
       return;
     }
     if ('Notification' in window && Notification.permission === 'granted') {
-      new Notification(title, { body, icon: './Motamn.ico' });
+      new Notification(title, { body, icon: './assets/icon-192.png' });
     }
   } catch {
     // ignore

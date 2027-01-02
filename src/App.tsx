@@ -23,9 +23,11 @@ import { ServicesPage } from './pages/ServicesPage';
 import { AdditionalMarketsPage, EmergencyPage, TravelPage } from './pages/MarketsTravelEmergencyPage';
 import { InquiriesPage, PromotionsPage } from './pages/InquiriesPromotionsPage';
 import { ExcelHubPage, GuidancePage } from './pages/GuidanceExcelPage';
+import { TradeTypesPage } from './pages/TradeTypesPage';
+import { Lock } from 'lucide-react';
 
 const AppRouter: React.FC = () => {
-  const { user, route, setRoute } = useApp();
+  const { user, isOwner, route, setRoute, t } = useApp();
   const [showSplash, setShowSplash] = useState(true);
 
   if (showSplash) {
@@ -40,6 +42,28 @@ const AppRouter: React.FC = () => {
     return <BlockedMerchantScreen />;
   }
 
+  const renderOwnerOnlyBlocked = () => (
+    <div className="max-w-md mx-auto py-12 text-center">
+      <div className="motaman-card p-6 space-y-3 border-rose-200">
+        <div className="w-14 h-14 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+          <Lock className="w-7 h-7" />
+        </div>
+        <h2 className="text-lg font-black text-rose-800">
+          {t('هذه الشاشة لمالك التطبيق فقط', 'Owner-Only Screen')}
+        </h2>
+        <p className="text-xs text-slate-600">
+          {t(
+            'غير مسموح لأي تاجر أو عميل بالوصول إلى هذه الشاشة.',
+            'Merchants and customers are not permitted to access this screen.'
+          )}
+        </p>
+        <button onClick={() => setRoute('home')} className="motaman-btn-primary py-2.5 px-6 text-xs">
+          {t('العودة للرئيسية', 'Back to Home')}
+        </button>
+      </div>
+    </div>
+  );
+
   const renderPage = () => {
     switch (route) {
       case 'home':
@@ -50,6 +74,8 @@ const AppRouter: React.FC = () => {
         return <AlertsPage />;
       case 'search':
         return <SearchPage />;
+      case 'trade_types':
+        return <TradeTypesPage />;
       case 'merchants':
         return <MerchantsPage mode="all" />;
       case 'distinguished':
@@ -65,9 +91,9 @@ const AppRouter: React.FC = () => {
       case 'customers':
         return <CustomersPage />;
       case 'owner':
-        return <OwnerPage />;
+        return isOwner ? <OwnerPage /> : renderOwnerOnlyBlocked();
       case 'fraud_detector':
-        return <FraudDetectorPage />;
+        return isOwner ? <FraudDetectorPage /> : renderOwnerOnlyBlocked();
       case 'chat':
         return <ChatPage />;
       case 'tasks':
@@ -87,7 +113,7 @@ const AppRouter: React.FC = () => {
       case 'emergency':
         return <EmergencyPage />;
       case 'inquiries':
-        return <InquiriesPage />;
+        return isOwner ? <InquiriesPage /> : renderOwnerOnlyBlocked();
       case 'promotions':
         return <PromotionsPage />;
       case 'guidance':
@@ -98,7 +124,14 @@ const AppRouter: React.FC = () => {
         return (
           <>
             <HomePage />
-            <TermsModal open={true} onClose={() => setRoute('home')} />
+            <TermsModal open={true} onClose={() => setRoute('home')} initialTab="terms" />
+          </>
+        );
+      case 'fees_policy':
+        return (
+          <>
+            <HomePage />
+            <TermsModal open={true} onClose={() => setRoute('home')} initialTab="fees" />
           </>
         );
       default:

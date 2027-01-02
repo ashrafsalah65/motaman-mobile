@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Landmark, DollarSign, TrendingUp, Plus, Phone } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Landmark, DollarSign, TrendingUp, Phone, RefreshCw, Lock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { STOCK_AND_MONEY_MARKET } from '../data/referenceData';
 import { ExcelToolbar } from '../components/ExcelToolbar';
@@ -8,36 +8,64 @@ import { makePhoneCall } from '../lib/contact';
 export const ServicesPage: React.FC = () => {
   const { db, updateDb, t, toast } = useApp();
   const [bankFilter, setBankFilter] = useState<'ALL' | 'national' | 'private'>('ALL');
-  const [newBankName, setNewBankName] = useState('');
-  const [newBankPhone, setNewBankPhone] = useState('');
   const [usdConvert, setUsdConvert] = useState(1000);
+  const [loadingRates, setLoadingRates] = useState(false);
 
   const usdRate = db.fxRates.find((r) => r.code === 'USD')?.sell || 50.58;
   const visibleBanks = db.banks.filter((b) => bankFilter === 'ALL' || b.type === bankFilter);
 
-  const handleAddPrivateBank = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newBankName.trim()) return;
-    updateDb((prev) => ({
-      ...prev,
-      banks: [
-        ...prev.banks,
-        {
-          id: `bnk-${Date.now()}`,
-          nameAr: newBankName.trim(),
-          nameEn: newBankName.trim(),
-          type: 'private',
-          hotline: newBankPhone.trim() || '19000',
-          avgLoanRate: 26,
-          avgDepositRate: 20,
-          headquarters: 'Cairo'
+  const fetchLiveFxRates = useCallback(
+    async (silent = false) => {
+      setLoadingRates(true);
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/USD');
+        if (!res.ok) throw new Error('HTTP error');
+        const data = await res.json();
+        const egpPerUsd = Number(data?.rates?.EGP);
+        if (!egpPerUsd || !Number.isFinite(egpPerUsd)) throw new Error('Invalid EGP rate');
+
+        const updatedRates = db.fxRates.map((fx) => {
+          const perUsd = fx.code === 'USD' ? 1 : Number(data?.rates?.[fx.code]);
+          if (!perUsd || !Number.isFinite(perUsd)) return fx;
+          const mid = egpPerUsd / perUsd;
+          const buy = Math.round((mid - mid * 0.002) * 100) / 100;
+          const sell = Math.round((mid + mid * 0.002) * 100) / 100;
+          const change = Math.round((sell - fx.sell) * 100) / 100;
+          return { ...fx, buy, sell, change };
+        });
+
+        const nowLabel = new Date().toISOString();
+        updateDb((prev) => ({
+          ...prev,
+          fxRates: updatedRates,
+          fxLastUpdatedAt: nowLabel
+        }));
+        if (!silent) {
+          toast(t('تم تحديث أسعار العملات اليومية من الإنترنت بنجاح!', 'Live daily FX rates updated from internet!'), 'success');
         }
-      ]
-    }));
-    setNewBankName('');
-    setNewBankPhone('');
-    toast(t('تمت إضافة البنك الخاص بنجاح', 'Private bank added'), 'success');
-  };
+      } catch {
+        if (!silent) {
+          toast(
+            t('تعذر التحديث من الإنترنت حالياً — يتم عرض آخر أسعار محفوظة.', 'Could not reach live FX feed — showing latest cached rates.'),
+            'warning'
+          );
+        }
+      } finally {
+        setLoadingRates(false);
+      }
+    },
+    [db.fxRates, t, toast, updateDb]
+  );
+
+  // Auto-refresh once per day when user opens ServicesPage
+  useEffect(() => {
+    const last = db.fxLastUpdatedAt ? new Date(db.fxLastUpdatedAt).toDateString() : '';
+    const today = new Date().toDateString();
+    if (last !== today) {
+      fetchLiveFxRates(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -47,61 +75,84 @@ export const ServicesPage: React.FC = () => {
             <Landmark className="w-6 h-6 text-motaman-600" />
             {t('الخدمات العامة: البنوك والدولار والبورصة', 'General Services: Banks, FX & Stock Market')}
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {t('مرتبطة مباشرة بحركة البيع والشراء وتسعير البضائع المستوردة.', 'Linked directly to buying, selling & import trade pricing.')}
+          <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
+            <Lock className="w-3.5 h-3.5 text-motaman-600" />
+            {t(
+              'جميع الأرقام للعرض فقط وتتحدث تلقائياً يومياً من الإنترنت ولا يمكن تعديلها يدوياً.',
+              'All figures are strictly read-only and auto-update daily from the internet.'
+            )}
           </p>
         </div>
         <ExcelToolbar
           fileName="motaman-banks-fx"
-          rows={db.banks.map((b) => ({ Bank: b.nameEn, Type: b.type, Hotline: b.hotline, LoanRate: b.avgLoanRate, DepositRate: b.avgDepositRate }))}
+          rows={db.banks.map((b) => ({
+            Bank: b.nameEn,
+            Type: b.type,
+            Hotline: b.hotline,
+            LoanRate: b.avgLoanRate,
+            DepositRate: b.avgDepositRate
+          }))}
         />
       </div>
 
-      {/* Daily USD & FX Rates */}
+      {/* Daily Live USD & FX Rates (READ-ONLY) */}
       <section className="motaman-card p-4 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h2 className="text-base font-black text-motaman-900 flex items-center gap-2">
-            <DollarSign className="w-5 h-5 text-emerald-600" />
-            {t('أسعار الدولار والعملات اليومية (قابلة للتحديث)', 'Daily USD & FX Rates (Editable)')}
-          </h2>
-          <div className="flex items-center gap-2 bg-motaman-50 rounded-full px-3 py-1.5 text-xs font-bold">
-            <span>USD</span>
-            <input
-              type="number"
-              className="w-20 bg-white rounded-full px-2 py-0.5 text-center border border-motaman-200"
-              value={usdConvert}
-              onChange={(e) => setUsdConvert(Number(e.target.value) || 0)}
-            />
-            <span>= {(usdConvert * usdRate).toLocaleString('en-US', { maximumFractionDigits: 0 })} EGP</span>
+          <div>
+            <h2 className="text-base font-black text-motaman-900 flex items-center gap-2">
+              <DollarSign className="w-5 h-5 text-emerald-600" />
+              {t('أسعار الدولار والعملات اليومية (تحديث تلقائي من الإنترنت)', 'Daily USD & FX Rates (Live Read-Only)')}
+            </h2>
+            {db.fxLastUpdatedAt && (
+              <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                {t('آخر تحديث:', 'Last updated:')} {new Date(db.fxLastUpdatedAt).toLocaleString()}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => fetchLiveFxRates(false)}
+              disabled={loadingRates}
+              className="motaman-btn-secondary py-1.5 px-3.5 text-xs"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingRates ? 'animate-spin' : ''}`} />
+              {loadingRates ? t('جاري التحديث...', 'Updating...') : t('تحديث من الإنترنت', 'Refresh Live')}
+            </button>
+
+            <div className="flex items-center gap-2 bg-motaman-50 rounded-full px-3 py-1.5 text-xs font-bold border border-motaman-100">
+              <span>USD</span>
+              <input
+                type="number"
+                className="w-20 bg-white rounded-full px-2 py-0.5 text-center border border-motaman-200"
+                value={usdConvert}
+                onChange={(e) => setUsdConvert(Number(e.target.value) || 0)}
+              />
+              <span>= {(usdConvert * usdRate).toLocaleString('en-US', { maximumFractionDigits: 0 })} EGP</span>
+            </div>
           </div>
         </div>
+
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          {db.fxRates.map((fx, idx) => (
+          {db.fxRates.map((fx) => (
             <div key={fx.code} className="rounded-2xl bg-motaman-50/70 border border-motaman-100 p-3 text-center">
               <p className="text-xs font-black text-motaman-900">{fx.code}</p>
               <p className="text-[10px] text-slate-500">{t(fx.nameAr, fx.nameEn)}</p>
-              <div className="mt-1.5 space-y-1">
-                <p className="text-[11px] font-bold text-emerald-700">{t('شراء', 'Buy')}: {fx.buy.toFixed(2)}</p>
-                <input
-                  type="number"
-                  step="0.01"
-                  className="w-full rounded-xl border border-motaman-200 bg-white text-center text-xs font-black text-motaman-900 py-0.5"
-                  value={fx.sell}
-                  onChange={(e) => {
-                    const val = Number(e.target.value) || 0;
-                    updateDb((prev) => ({
-                      ...prev,
-                      fxRates: prev.fxRates.map((r, i) => (i === idx ? { ...r, sell: val } : r))
-                    }));
-                  }}
-                />
+              <div className="mt-2 space-y-1">
+                <p className="text-[11px] font-bold text-emerald-700">
+                  {t('شراء', 'Buy')}: {fx.buy.toFixed(2)}
+                </p>
+                <p className="text-xs font-black text-motaman-900 bg-white rounded-xl py-1 border border-motaman-100">
+                  {t('بيع', 'Sell')}: {fx.sell.toFixed(2)}
+                </p>
               </div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Banks Section */}
+      {/* Banks Section (READ-ONLY) */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-black text-motaman-900">
@@ -150,23 +201,13 @@ export const ServicesPage: React.FC = () => {
             </div>
           ))}
         </div>
-
-        {/* Add another private bank */}
-        <form onSubmit={handleAddPrivateBank} className="motaman-card p-3.5 flex flex-col sm:flex-row gap-2">
-          <input className="motaman-input flex-1" value={newBankName} onChange={(e) => setNewBankName(e.target.value)} placeholder={t('إضافة أي بنك خاص آخر...', 'Add any other private bank...')} />
-          <input className="motaman-input sm:w-40" value={newBankPhone} onChange={(e) => setNewBankPhone(e.target.value)} placeholder={t('الخط الساخن', 'Hotline')} />
-          <button type="submit" className="motaman-btn-primary py-2 px-4 text-xs shrink-0">
-            <Plus className="w-4 h-4" />
-            {t('إضافة بنك', 'Add Bank')}
-          </button>
-        </form>
       </section>
 
-      {/* Stock Exchange & Money Market */}
+      {/* Stock Exchange & Money Market (READ-ONLY) */}
       <section className="space-y-3">
         <h2 className="text-base font-black text-motaman-900 flex items-center gap-2">
           <TrendingUp className="w-5 h-5 text-motaman-600" />
-          {t('البورصة المصرية والسوق النقدي المرتبط بالتجارة', 'Stock Exchange (EGX) & Money Market')}
+          {t('البورصة المصرية والسوق النقدي (للعرض فقط)', 'Stock Exchange (EGX) & Money Market (Read-Only)')}
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {STOCK_AND_MONEY_MARKET.map((item) => (

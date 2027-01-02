@@ -86,7 +86,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
       <div className="relative z-10 flex items-center justify-between px-5 pt-6 safe-top">
         <div className="flex items-center gap-2.5 bg-white/90 backdrop-blur-md rounded-full py-1.5 pl-4 pr-1.5 shadow-lg border border-sky-100">
           <div className="w-9 h-9 rounded-full overflow-hidden bg-white shadow-inner flex items-center justify-center border border-motaman-200">
-            <img src="./Motamn.ico" alt="Mo'taman" className="w-7 h-7 object-contain" />
+            <img src="./assets/icon-192.png" alt="Mo'taman" className="w-8 h-8 object-contain" />
           </div>
           <div className="leading-tight">
             <p className="text-xs font-extrabold text-motaman-900">مؤتمن</p>
@@ -115,9 +115,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
             className="absolute w-28 h-28 rounded-full border-2 border-sky-200/80 animate-ring-expand"
             style={{ animationDelay: '0.9s' }}
           />
-          <div className="relative w-24 h-24 rounded-3xl bg-white/95 backdrop-blur-md p-3 shadow-2xl shadow-motaman-900/35 border-2 border-sky-100 animate-float-soft flex flex-col items-center justify-center">
-            <img src="./Motamn.ico" alt="Mo'taman Icon" className="w-12 h-12 object-contain" />
-            <span className="text-[11px] font-black text-motaman-700 mt-0.5">مؤتمن</span>
+          <div className="relative w-24 h-24 rounded-3xl bg-white/95 backdrop-blur-md p-2 shadow-2xl shadow-motaman-900/35 border-2 border-sky-100 animate-float-soft flex flex-col items-center justify-center">
+            <img src="./assets/icon-512.png" alt="Mo'taman Icon" className="w-16 h-16 object-contain" />
+            <span className="text-[11px] font-black text-motaman-700">مؤتمن</span>
           </div>
         </div>
       </div>
